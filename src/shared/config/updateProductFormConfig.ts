@@ -269,6 +269,8 @@ const updateProductFormConfig = (
     options: ["Yes", "No"],
     validation: { required: false },
   },
+
+
   // Attachments are managed on the details page via AttachmentManager
   // (add/remove individual files), so the Update form no longer carries a
   // single-file upload field.

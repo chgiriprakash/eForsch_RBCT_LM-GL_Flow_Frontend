@@ -166,6 +166,7 @@ const initialGeneralInventoryData = {
   // priority: "",
   remarks: "",
   // received: "",
+  groupName: "",
 };
 
 const initialFineChemicalData = {
@@ -245,7 +246,7 @@ const [pdEditForm, setPdEditForm] = useState({ sapmaterialno: "", pdMessage: "" 
   console.log("groupOptions:", groupOptions);
   
   console.log("selectedOrder:", selectedOrder);
-  const fetchData = async (range: DateRange = dateRange) => {
+  const fetchData = async (range: DateRange = dateRange, budgetList: any[] = budget) => {
   try {
     const result = await dispatch(fetchOrders({ fromDate: range.fromDate, toDate: range.toDate })).unwrap();
     const normalizedData = normalizeKeysAndCleanData(result.data);
@@ -275,12 +276,17 @@ const [pdEditForm, setPdEditForm] = useState({ sapmaterialno: "", pdMessage: "" 
       if (role === "groupleader") {
         filteredList = filteredList.filter((item: any) =>
           ((item.labApproved === true || item.labapproved === true) &&
-           item.groupName === userRole.groupName) ||
-          item.createdBy === userRole.name
+           item.groupName === userRole.groupName||!item.groupName) ||
+          item.createdBy === userRole.name ||
+          budgetList.some(
+      (b: any) =>
+        b?.label?.toLowerCase().startsWith(`${userRole.groupName?.toLowerCase()}-`) &&
+        String(b.key).trim() === String(item.budgetno).trim()
+    )
         );
       }
 
-      const updatedList = enhanceList(filteredList, userRole);
+      const updatedList = enhanceList(filteredList, userRole, budgetList);
 
       setOrigalData(normalizedData); // store raw cleaned data
       setData({ ...result, columns: updatedColumns, list: updatedList });
@@ -336,11 +342,16 @@ const fetchPodeptData = async () => {
         .map((item: any) => ({
           label: `${item.groupName}-${item.budgetno}`,
           key: item.budgetno,
+          groupName: item.groupName,
         }));
+
       setBudget(formattedOptions);
+      console.log("fetch budget:", formattedOptions);
+        return formattedOptions;
     } catch (error) {
       console.error("Failed to fetch budget:", error);
       setBudget(["Budget"]);
+      return [];
     }
   };
     // ✅ Fetch group names
@@ -401,12 +412,15 @@ const fetchPodeptData = async () => {
 
   // Fetch orders
   useEffect(() => {
+    const init = async () => {
+    const loadedBudgets = await fetchBudget();
     if(userRole.role === "podept" || userRole.role === 'purchase department') {
       fetchPodeptData();
     } else {
-      fetchData();
+      fetchData(dateRange, loadedBudgets);
     }
-
+  };
+    init();
     fetchBudget();
     fetchGroupNames();
     fetchCompanies();
@@ -570,12 +584,11 @@ const formatToDDMMYY = (dateVal: any) => {
 };
 
 // ✅ Modify `enhanceList` function to use `formatDate`
-const enhanceList = (list: Order[], userRole: any) => {
+const enhanceList = (list: Order[], userRole: any, budgetList: any[]=budget) => {
   const role = userRole?.role?.toLowerCase();
 
   return list.map((item) => {
     let requestButtons = null;
-
     if (role === "podept" || role === "purchase department") {
       const alreadyOrdered = ["ordered", "delivered"].includes(item.status?.toLowerCase() || "");
       requestButtons = (
@@ -650,7 +663,12 @@ const enhanceList = (list: Order[], userRole: any) => {
     }
 
     if (role === "admin" || role === "groupleader") {
-      const canAct = (role === "admin" || item.groupName === userRole.groupName) && !!item.labApproved;
+      const usesGroupBudget = budgetList.some(
+  (b: any) =>
+    b?.label?.toLowerCase().startsWith(`${userRole.groupName?.toLowerCase()}-`) &&
+    String(b.key).trim() === String(item.budgetno).trim()
+);
+      const canAct = (role === "admin" || item.groupName === userRole.groupName|| usesGroupBudget ) && !!item.labApproved;
       // adminApproved defaults to false at creation and STAYS false for both
       // "pending GL decision" and "GL rejected" - it's never actually null,
       // so it can't distinguish those two states. Only the status string
@@ -772,11 +790,11 @@ const enhanceList = (list: Order[], userRole: any) => {
     if (adminApproved) {
       isDecisionMade = true;
     }
-  } else if (role === "labmgmt") {
+  //} else if (role === "labmgmt") {
     // For Lab Management: Read-only if labApproved is explicitly true or false
-    if (labApproved) {
-      isDecisionMade = true;
-    }
+    //if (labApproved) {
+      //isDecisionMade = true;
+    //}
   } else {
     // Scientist and all other roles: Read-only once EITHER approval step has happened,
     // and permanently read-only from then on regardless of what GL does afterward.
@@ -1031,8 +1049,9 @@ if (value === true || value === "true" || value === 1) return true;
       delete rawFormData.attachment;
 
       const mappedFormData: any = mapFormDataToOrder(rawFormData, userRole);
-      if (userRole.role === "podept" || userRole.role === "purchase department" || userRole.role === "labMgmt") {
-        mappedFormData.groupName = formData.groupName;
+      //if (userRole.role === "podept" || userRole.role === "purchase department" || userRole.role === "labMgmt") {
+      if (userRole.role === "podept" || userRole.role === "purchase department") {  
+      mappedFormData.groupName = formData.groupName;
       }
 
       // If a new file was selected, convert to base64 and include in JSON payload
@@ -1132,7 +1151,6 @@ const handleAddGenerlaiInventory = async (formData: Record<string, any>) => {
       status: "Pending",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      groupName: userRole.groupName,
       orderedby: formData.orderedby || userRole.name,
       createdBy: userRole.name,
       updatedBy: userRole.name

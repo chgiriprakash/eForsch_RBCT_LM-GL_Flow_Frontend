@@ -198,7 +198,7 @@ orderDate: product.orderDate || product.orderdate || formatDate(new Date().toISO
     return {
       productId: product.productId || product.productid || 0,
       productname: product.productname || "",
-      companyName: product.companyName || product.companyname || "",
+      //companyName: product.companyName || product.companyname || "",
     companyname: product.companyName || product.companyname || "",
       quantity: product.quantity || "",
       expiryDate: product.expiryDate,
@@ -618,33 +618,72 @@ orderDate: product.orderDate || product.orderdate || formatDate(new Date().toISO
     [product, userRole, dispatch, navigate]
   );
 
-  const handleUpdateSubmit = async (formData: any) => {
-    try {
-      // Attachments are no longer part of the Update form — they are managed
-      // separately on the details page via AttachmentManager. So this submit
-      // only sends the chemical's own fields and leaves existing files alone.
-      const rawPayload = mapToModifyApiPayload(formData);
-      const cleanPayload: any = {
-        ...rawPayload,
-        // Convert "Yes"/"No" strings → true/false for backend Boolean fields
-        hazardousSubstance: rawPayload.hazardousSubstance === "Yes" ? true : rawPayload.hazardousSubstance === "No" ? false : rawPayload.hazardousSubstance,
-        cmrSubstance:       rawPayload.cmrSubstance       === "Yes" ? true : rawPayload.cmrSubstance       === "No" ? false : rawPayload.cmrSubstance,
-        skinResorptive:     rawPayload.skinResorptive     === "Yes" ? true : rawPayload.skinResorptive     === "No" ? false : rawPayload.skinResorptive,
-      };
 
-      const updated = await dispatch(editFineChemicals(cleanPayload)).unwrap();
-      // Use the response directly — avoids a second round-trip and any race condition
-      const normalizedFromResponse = normalizeKeysToFormIds(updated.data);
+const handleUpdateSubmit = async (formData: any) => {
+  try {
+    const rawPayload = mapToModifyApiPayload(formData);
+
+    // Strip extra fields not in the backend DTO
+    const {
+      companyName,
+      createdBy,
+      updatedAt,
+      updatedBy,
+      role,
+      hPhrases,
+      pPhrases,
+      ...rest
+    } = rawPayload;
+
+    const cleanPayload: any = {
+      ...rest,
+      fileContent: null,
+      gethPhrases: hPhrases || [],
+      getpPhrases: pPhrases || [],
+      createdAt: rawPayload.createdAt
+        ? new Date(rawPayload.createdAt).toISOString()
+        : new Date().toISOString(),
+      hazardousSubstance:
+        rawPayload.hazardousSubstance === "Yes"
+          ? true
+          : rawPayload.hazardousSubstance === "No"
+          ? false
+          : rawPayload.hazardousSubstance,
+      cmrSubstance:
+        rawPayload.cmrSubstance === "Yes"
+          ? true
+          : rawPayload.cmrSubstance === "No"
+          ? false
+          : rawPayload.cmrSubstance,
+      skinResorptive:
+        rawPayload.skinResorptive === "Yes"
+          ? true
+          : rawPayload.skinResorptive === "No"
+          ? false
+          : rawPayload.skinResorptive,
+    };
+
+    const updated = await dispatch(editFineChemicals(cleanPayload)).unwrap();
+    const responseData = updated?.data?.list?.[0] || updated?.data || updated;
+
+    if (responseData && typeof responseData === "object") {
+      const normalizedFromResponse = normalizeKeysToFormIds(responseData);
       setProduct(normalizedFromResponse);
       setupdateProd(mapToModifyApiPayload(normalizedFromResponse));
-      setIsProductModalOpen(false);
-      alert("Product updated successfully!");
-    } catch (error) {
-      console.error("Update failed:", error);
-      alert("Failed to update product.");
+    } else {
+      await fetchData();
     }
-  };
 
+    setIsProductModalOpen(false);
+    alert("Product updated successfully!");
+  } catch (error) {
+    console.error("Update failed:", error);
+    alert("Failed to update product.");
+  }
+};
+
+
+  
   const handleDownloadAttachment = async () => {
     if (!id) { console.error("No product ID"); return; }
     console.log("Downloading attachment for product id:", id);
@@ -801,7 +840,7 @@ orderDate: product.orderDate || product.orderdate || formatDate(new Date().toISO
                     <span className="pd-value">{formatDate(product.orderdate, "DD-MM-YYYY")}</span>
                   </div>
                   <div className="pd-field">
-                    <span className="pd-label">Upload Excel</span>
+                    <span className="pd-label">Expiry date</span>
                     <span className="pd-value pd-expiry">{formatDate(product.expiryDate, "DD-MM-YYYY")}</span>
                   </div>
                   <div className="pd-field">
@@ -1050,14 +1089,24 @@ orderDate: product.orderDate || product.orderdate || formatDate(new Date().toISO
         />
       </Modal>
 
-      <Modal isOpen={isProductModalOpen} onClose={() => { setIsProductModalOpen(false); }} title="Update Fine Chemical Product">
+      <Modal isOpen={isProductModalOpen} onClose={() => { setIsProductModalOpen(false); fetchData(); }} title="Update Fine Chemical Product">
         <ReusableForm
           formConfig={updateProductFormConfig(budget || [], companyOptions, storageLocationOptions, hPhraseOptions, pPhraseOptions)}
           initialValues={updateProd || {}}
           onSubmit={handleUpdateSubmit}
           onFieldChange={handleCompanyFieldChange}
-          existingFileNames={product?.filename ? { attachment: product.filename } : product?.fileName ? { attachment: product.fileName } : {}}
         />
+        <hr style={{ margin: "20px 0" }} />
+
+  <div className="mb-3">
+    <h6 style={{ fontWeight: 600, marginBottom: "10px" }}>Attachments</h6>
+    <AttachmentManager
+      module="finechemical"
+      id={product?.productId || product?.productid || id}
+      canEdit={isLabManager}
+      maxFiles={5}
+    />
+  </div>
       </Modal>
 
       <Modal isOpen={isShareModalOpen} onClose={() => setIsShareModalOpen(false)} title="Share Product">
