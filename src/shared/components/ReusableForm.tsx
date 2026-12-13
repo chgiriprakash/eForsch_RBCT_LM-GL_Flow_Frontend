@@ -96,6 +96,18 @@ const ReusableForm: React.FC<FormProps> = ({
     if (validation.pattern && !validation.pattern.test(value))
       return validation.patternMessage ||"Invalid format.";
 
+    // Numeric min/max (only applied when the field declares them)
+    if (value !== undefined && value !== null && value !== "" &&
+        (validation.min !== undefined || validation.max !== undefined)) {
+      const numValue = Number(value);
+      if (!Number.isNaN(numValue)) {
+        if (validation.min !== undefined && numValue < validation.min)
+          return validation.minMessage || `Value must be at least ${validation.min}.`;
+        if (validation.max !== undefined && numValue > validation.max)
+          return validation.maxMessage || `Value cannot exceed ${validation.max}.`;
+      }
+    }
+
     return "";
   };
 

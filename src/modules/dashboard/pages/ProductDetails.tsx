@@ -48,6 +48,9 @@ const ProductDetails = () => {
 const [profileMissing, setProfileMissing] =
   useState(false);
 
+const [shareError, setShareError] =
+  useState<string | null>(null);
+
 const [shareInitialValues] =
   useState<any>({
     slot1Start: "",
@@ -222,6 +225,8 @@ const [shareInitialValues] =
   const handleOrder = () => setIsModalOpen(true);
 
  const handleShare = async () => {
+
+  setShareError(null);
 
   try {
 
@@ -426,6 +431,8 @@ const handleShareSubmit = async (
       payload
     );
 
+    setShareError(null);
+
     await dispatch(
       shareProduct(payload)
     ).unwrap();
@@ -440,7 +447,13 @@ const handleShareSubmit = async (
 
     console.error("Share failed:", error);
 
-    alert("Failed to share product.");
+    // Surface the backend's real message (e.g. "exceeds available stock")
+    const message =
+      typeof error === "string"
+        ? error
+        : (error as any)?.message || "Failed to share product.";
+
+    setShareError(message);
   }
 };
   
@@ -873,21 +886,38 @@ const handleProductSubmit = async (formData: Record<string, any>) => {
 
       </div>
 
+      {/* Inline share error (e.g. exceeds available stock) */}
+      {shareError && (
+        <div
+          className="alert alert-danger py-2 mb-2 w-100"
+          role="alert"
+          style={{ whiteSpace: "normal", wordBreak: "break-word" }}
+        >
+          {shareError}
+        </div>
+      )}
+
       {/* SHARE FORM */}
 
-      <ReusableForm
-        formConfig={
-          sharingRequestFormConfig()
-        }
+      {(Number(product?.quantity) || 0) <= 0 ? (
+        <p style={{ color: "red", fontWeight: "bold" }}>
+          Nothing left to share — the available quantity is 0.
+        </p>
+      ) : (
+        <ReusableForm
+          formConfig={
+            sharingRequestFormConfig(Number(product?.quantity) || 0)
+          }
 
-        initialValues={
-          shareInitialValues
-        }
+          initialValues={
+            shareInitialValues
+          }
 
-        onSubmit={
-          handleShareSubmit
-        }
-      />
+          onSubmit={
+            handleShareSubmit
+          }
+        />
+      )}
 
     </>
 

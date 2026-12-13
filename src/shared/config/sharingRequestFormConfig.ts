@@ -6,12 +6,25 @@ const dayOptions = [
   { label: "Friday", value: "Friday" },
 ];
 
-const sharingRequestFormConfig = () => [
+const sharingRequestFormConfig = (availableQuantity?: number) => [
   {
     id: "quantity",
-    label: "Quantity",
+    label:
+      availableQuantity !== undefined && availableQuantity !== null
+        ? `Quantity (available: ${availableQuantity})`
+        : "Quantity",
     type: "number",
-    // validation: { required: true },
+    validation: {
+      required: true,
+      min: 1,
+      minMessage: "Quantity must be at least 1.",
+      ...(availableQuantity !== undefined && availableQuantity !== null
+        ? {
+            max: availableQuantity,
+            maxMessage: `You can share at most ${availableQuantity}.`,
+          }
+        : {}),
+    },
     breakAfter: true,
   },
   {

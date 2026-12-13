@@ -49,6 +49,7 @@ const FineChemicalsDetails = () => {
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [profileMissing, setProfileMissing] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   
   const [product, setProduct] = useState<any>(null);
   const [updateProd, setupdateProd] = useState<any>(null);
@@ -409,6 +410,7 @@ orderDate: product.orderDate || product.orderdate || formatDate(new Date().toISO
   const handleUpdate = () => setIsProductModalOpen(true);
 
   const handleShare = async () => {
+    setShareError(null);
     try {
       const profileResult = await dispatch(getProfile(userRole.id)).unwrap();
       const profileData = profileResult?.data;
@@ -573,13 +575,19 @@ orderDate: product.orderDate || product.orderdate || formatDate(new Date().toISO
       payload
     );
 
+      setShareError(null);
       await dispatch(shareProduct(payload)).unwrap();
       alert("Product shared successfully!");
       setIsShareModalOpen(false);
       navigate("/sharing");
     } catch (error) {
-      alert("Failed to share product.");
-      navigate("/sharing");
+      console.error("Share failed:", error);
+      // Surface the backend's real message (e.g. "exceeds available stock")
+      const message =
+        typeof error === "string"
+          ? error
+          : (error as any)?.message || "Failed to share product.";
+      setShareError(message);
     }
   };
 
@@ -1124,7 +1132,24 @@ const handleUpdateSubmit = async (formData: any) => {
               <p><b>Catalogue:</b> {getValue(product?.catalogue)}</p>
               <p><b>Quantity:</b> {getValue(product?.quantity)}</p>
             </div>
-            <ReusableForm formConfig={sharingRequestFormConfig()} initialValues={shareInitialValues} onSubmit={handleShareSubmit} />
+
+            {shareError && (
+              <div
+                className="alert alert-danger py-2 mb-2 w-100"
+                role="alert"
+                style={{ whiteSpace: "normal", wordBreak: "break-word" }}
+              >
+                {shareError}
+              </div>
+            )}
+
+            {(Number(product?.quantity) || 0) <= 0 ? (
+              <p style={{ color: "red", fontWeight: "bold" }}>
+                Nothing left to share — the available quantity is 0.
+              </p>
+            ) : (
+              <ReusableForm formConfig={sharingRequestFormConfig(Number(product?.quantity) || 0)} initialValues={shareInitialValues} onSubmit={handleShareSubmit} />
+            )}
           </>
         )}
       </Modal>
