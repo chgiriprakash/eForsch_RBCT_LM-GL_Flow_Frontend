@@ -124,6 +124,13 @@ const Sharing = () => {
           "Revert failed:",
           error
         );
+        // Surface backend block message (e.g. B10: in-flight request exists)
+        const message =
+          typeof error === "string"
+            ? error
+            : (error as any)?.message ||
+              "Failed to revert this item.";
+        alert(message);
       }
     };
 
@@ -195,17 +202,21 @@ const Sharing = () => {
 
               actions: (
                 <div className="d-flex gap-2">
-                  <button
-                    className="btn btn-warning btn-sm"
-                    onClick={() =>
-                      handleRevert(
-                        item.productId,
-                        item.inventoryType
-                      )
-                    }
-                  >
-                    Revert
-                  </button>
+                  {(Number(item.quantity) || 0) > 0 ? (
+                    <button
+                      className="btn btn-warning btn-sm"
+                      onClick={() =>
+                        handleRevert(
+                          item.productId,
+                          item.inventoryType
+                        )
+                      }
+                    >
+                      Revert
+                    </button>
+                  ) : (
+                    <span className="text-muted small">—</span>
+                  )}
                 </div>
               ),
             })

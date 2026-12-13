@@ -259,7 +259,8 @@ const handleMarkReceived =
 
               user,
 
-              filters: {},
+              // Only show requests still awaiting action on this tab
+              filters: { status: "PENDING" },
             })
           ).unwrap();
 
@@ -331,8 +332,7 @@ const handleMarkReceived =
                       processingIds.includes(
                         item.requestId
                       ) ||
-                      item.status === "APPROVED" ||
-                      item.status === "REJECTED"
+                      item.status !== "PENDING"
                     }
 
                     onClick={() =>
@@ -341,7 +341,8 @@ const handleMarkReceived =
                       )
                     }
                   >
-                    {item.status === "APPROVED"
+                    {item.status === "APPROVED" ||
+                     item.status === "COMPLETED"
                       ? "Approved"
                       : "Approve"}
                   </button>
@@ -353,8 +354,7 @@ const handleMarkReceived =
                       processingIds.includes(
                         item.requestId
                       ) ||
-                      item.status === "APPROVED" ||
-                      item.status === "REJECTED"
+                      item.status !== "PENDING"
                     }
 
                     onClick={() =>
